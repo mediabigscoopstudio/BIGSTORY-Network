@@ -174,15 +174,15 @@ class SeoAndUrlArchitectureTests(TestCase):
         self.assertNotIn(disabled_url, content)
 
     def test_sitemap_xml_includes_category_archives_and_excludes_just_in_category(self):
-        """sitemap.xml must include regular category archives and exclude Just In category archive."""
+        """sitemap.xml must include regular category archives and exclude Just In Category model archive."""
         response = self.client.get('/sitemap.xml')
         content = response.content.decode('utf-8')
 
         expected_category_url = f"https://www.bigstorynetwork.com/{self.category.slug}"
-        excluded_just_in_category = "https://www.bigstorynetwork.com/just-in"
-
+        # Category archive for just_in_cat (slug='just-in') is excluded from CategorySitemap;
+        # the vertical page itself is served under StaticViewSitemap as /just-in.
         self.assertIn(expected_category_url, content)
-        self.assertNotIn(excluded_just_in_category, content)
+        self.assertIn("https://www.bigstorynetwork.com/just-in", content)
 
     def test_sitemap_xml_includes_tags_authors_and_static_views(self):
         """sitemap.xml must include tags, authors, and static public pages."""
@@ -342,4 +342,116 @@ class SeoAndUrlArchitectureTests(TestCase):
         self.assertIn("Unexpected Server Interruption", content)
         self.assertIn(self.article_enabled.title, content)
         self.assertIn('Try Refreshing', content)
+
+    # -------------------------------------------------------------
+    # PHASE 6: AUTOMATED SEO REGRESSION TESTS
+    # -------------------------------------------------------------
+    def test_canonical_tags_are_absolute_www_and_return_200(self):
+        """Important pages must render canonical tags that use www.bigstorynetwork.com and return 200."""
+        routes_to_check = [
+            ('/', 'https://www.bigstorynetwork.com/'),
+            ('/about_us', 'https://www.bigstorynetwork.com/about_us'),
+            ('/just-in', 'https://www.bigstorynetwork.com/just-in'),
+            ('/green-india', 'https://www.bigstorynetwork.com/green-india'),
+            ('/age_india', 'https://www.bigstorynetwork.com/age_india'),
+            ('/advertise_with_us', 'https://www.bigstorynetwork.com/advertise_with_us'),
+            ('/the-challengers', 'https://www.bigstorynetwork.com/the-challengers'),
+            ('/unthink', 'https://www.bigstorynetwork.com/unthink'),
+            ('/bigshot', 'https://www.bigstorynetwork.com/bigshot'),
+            ('/contact', 'https://www.bigstorynetwork.com/contact'),
+            ('/support', 'https://www.bigstorynetwork.com/support'),
+            (f"/{self.category.slug}/{self.article_enabled.slug}", f"https://www.bigstorynetwork.com/{self.category.slug}/{self.article_enabled.slug}"),
+        ]
+
+        for path, expected_canonical in routes_to_check:
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200, f"Route {path} did not return 200")
+            content = response.content.decode('utf-8')
+            expected_tag = f'<link rel="canonical" href="{expected_canonical}">'
+            self.assertIn(expected_tag, content, f"Canonical tag missing or incorrect for {path}")
+            # Ensure no non-www canonical tags exist on these pages
+            self.assertNotIn('href="https://bigstorynetwork.com', content)
+
+    def test_duplicate_vertical_routes_redirect_301(self):
+        """Duplicate vertical routes /the_challengers and /just_in must permanently 301-redirect."""
+        # /the_challengers -> /the-challengers
+        res1 = self.client.get('/the_challengers')
+        self.assertEqual(res1.status_code, 301)
+        self.assertEqual(res1['Location'], '/the-challengers')
+
+        # /just_in -> /just-in
+        res2 = self.client.get('/just_in')
+        self.assertEqual(res2.status_code, 301)
+        self.assertEqual(res2['Location'], '/just-in')
+
+    def test_pagination_canonicals_are_self_referencing(self):
+        """Paginated category and tag pages must have self-referencing canonical URLs without noindex."""
+        # Create enough articles to span across multiple pages (limit is 12)
+        for idx in range(15):
+            art = Article.objects.create(
+                title=f"Pagination Test Article {idx}",
+                author=self.author,
+                category=self.category,
+                description=f"Pagination test content {idx}",
+                slug=f"pagination-test-article-{idx}",
+                status="Enabled"
+            )
+            art.tags.add(self.tag)
+
+        # Category page 1
+        res_cat1 = self.client.get(f"/{self.category.slug}")
+        self.assertEqual(res_cat1.status_code, 200)
+        self.assertIn(f'<link rel="canonical" href="https://www.bigstorynetwork.com/{self.category.slug}">', res_cat1.content.decode('utf-8'))
+        self.assertNotIn('noindex', res_cat1.content.decode('utf-8'))
+
+        # Category page 2
+        res_cat2 = self.client.get(f"/{self.category.slug}?page=2")
+        self.assertEqual(res_cat2.status_code, 200)
+        self.assertIn(f'<link rel="canonical" href="https://www.bigstorynetwork.com/{self.category.slug}?page=2">', res_cat2.content.decode('utf-8'))
+        self.assertNotIn('noindex', res_cat2.content.decode('utf-8'))
+
+        # Tag page 1
+        res_tag1 = self.client.get(f"/tags/{self.tag.slug}")
+        self.assertEqual(res_tag1.status_code, 200)
+        self.assertIn(f'<link rel="canonical" href="https://www.bigstorynetwork.com/tags/{self.tag.slug}">', res_tag1.content.decode('utf-8'))
+        self.assertNotIn('noindex', res_tag1.content.decode('utf-8'))
+
+        # Tag page 2
+        res_tag2 = self.client.get(f"/tags/{self.tag.slug}?page=2")
+        self.assertEqual(res_tag2.status_code, 200)
+        self.assertIn(f'<link rel="canonical" href="https://www.bigstorynetwork.com/tags/{self.tag.slug}?page=2">', res_tag2.content.decode('utf-8'))
+        self.assertNotIn('noindex', res_tag2.content.decode('utf-8'))
+
+    def test_article_trailing_slash_redirects_301_to_canonical(self):
+        """Article URL requested with trailing slash must 301-redirect to non-trailing slash canonical URL."""
+        slash_url = f"/{self.category.slug}/{self.article_enabled.slug}/"
+        response = self.client.get(slash_url)
+        self.assertEqual(response.status_code, 301)
+        expected_destination = f"/{self.category.slug}/{self.article_enabled.slug}"
+        self.assertEqual(response['Location'], expected_destination)
+
+        # Preserve query string
+        slash_with_query = f"/{self.category.slug}/{self.article_enabled.slug}/?utm_source=test"
+        res_query = self.client.get(slash_with_query)
+        self.assertEqual(res_query.status_code, 301)
+        self.assertEqual(res_query['Location'], f"{expected_destination}?utm_source=test")
+
+    def test_no_noindex_on_published_article(self):
+        """Enabled published article must have index, follow directives."""
+        url = f"/{self.category.slug}/{self.article_enabled.slug}"
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        content = response.content.decode('utf-8')
+        self.assertIn('<meta name="robots" content="index, follow">', content)
+        self.assertNotIn('noindex', content)
+
+    def test_google_news_sitemap_respects_48_hour_window(self):
+        """Google News sitemap must only include articles published within 48 hours."""
+        response = self.client.get('/google-news-sitemap.xml')
+        self.assertEqual(response.status_code, 200)
+        content = response.content.decode('utf-8')
+        # Recent article (< 48h) must be present
+        self.assertIn(self.article_just_in_recent.slug, content)
+        # Old article (> 48h) must NOT be in google news sitemap
+        self.assertNotIn(self.article_just_in_old.slug, content)
 

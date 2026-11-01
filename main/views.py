@@ -458,6 +458,31 @@ def article_detail(request, category_slug, article_slug):
 
     return render_article_detail(request, data)
 
+def article_detail_slash_redirect(request, category_slug, article_slug):
+    """
+    Narrowly-scoped permanent 301 redirect for valid article URLs requested
+    with a trailing slash (e.g. /<category>/<slug>/) to their canonical non-slash URL.
+    Preserves query parameters and avoids 404s.
+    """
+    data = get_object_or_404(
+        Article.objects.select_related('category'),
+        slug=article_slug,
+        status="Enabled"
+    )
+    if not data.category or not data.category.slug:
+        raise Http404("Article does not belong to requested category")
+
+    cat_slug = data.category.slug.replace('_', '-').lower()
+    req_slug = category_slug.replace('_', '-').lower()
+
+    if cat_slug != req_slug:
+        raise Http404("Article does not belong to requested category")
+
+    target_url = data.get_absolute_url()
+    if request.META.get('QUERY_STRING'):
+        target_url = f"{target_url}?{request.META['QUERY_STRING']}"
+    return HttpResponsePermanentRedirect(target_url)
+
 def legacy_content_redirect(request, slug):
     data = get_object_or_404(
         Article.objects.select_related('category'),

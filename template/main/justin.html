@@ -8,25 +8,25 @@
 <meta name="robots" content="index, follow">
 
 <!-- Canonical URL -->
-<link rel="canonical" href="https://bigstorynetwork.com/just-in">
+<link rel="canonical" href="https://www.bigstorynetwork.com/just-in">
 
 <!-- Favicon -->
-<link rel="icon" type="image/png" sizes="32x32" href="https://bigstorynetwork.com/static/main/Vector.png">
-<link rel="apple-touch-icon" sizes="180x180" href="https://bigstorynetwork.com/static/main/Vector.png">
+<link rel="icon" type="image/png" sizes="32x32" href="https://www.bigstorynetwork.com/static/main/Vector.png">
+<link rel="apple-touch-icon" sizes="180x180" href="https://www.bigstorynetwork.com/static/main/Vector.png">
 
 <!-- Open Graph / Facebook / LinkedIn / WhatsApp -->
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://bigstorynetwork.com/just-in">
+<meta property="og:url" content="https://www.bigstorynetwork.com/just-in">
 <meta property="og:title" content="Just In! — Daily News by BIGSTORY Network">
 <meta property="og:description" content="Get the latest happenings with 'Just In!' — your daily dose of fast, clean, Indian perspective news on geopolitics, business, world events, economy, and more.">
-<meta property="og:image" content="https://bigstorynetwork.com/static/main/Brandplate.webp">
+<meta property="og:image" content="https://www.bigstorynetwork.com/static/main/Brandplate.webp">
 
 <!-- Twitter Meta -->
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:url" content="https://bigstorynetwork.com/just-in">
+<meta name="twitter:url" content="https://www.bigstorynetwork.com/just-in">
 <meta name="twitter:title" content="Just In! — Daily News Updates">
 <meta name="twitter:description" content="BIGSTORY Network’s daily news feed — sharp, simple updates on what’s happening in India and around the world, right now.">
-<meta name="twitter:image" content="https://bigstorynetwork.com/static/main/Brandplate.webp">
+<meta name="twitter:image" content="https://www.bigstorynetwork.com/static/main/Brandplate.webp">
 
 <!-- Font Awesome -->
 <script src="https://kit.fontawesome.com/yourkitid.js" crossorigin="anonymous"></script>
@@ -38,16 +38,16 @@
   "@type": "CollectionPage",
   "name": "Just In! — Daily News by BIGSTORY Network",
   "description": "Just In! is BIGSTORY Network’s daily news section featuring fast, concise updates on India, the world, geopolitics, economy, tech, and trending stories.",
-  "url": "https://bigstorynetwork.com/just-in",
+  "url": "https://www.bigstorynetwork.com/just-in",
   "publisher": {
     "@type": "Organization",
     "name": "BIGSTORY Network",
     "logo": {
       "@type": "ImageObject",
-      "url": "https://bigstorynetwork.com/static/main/Vector.png"
+      "url": "https://www.bigstorynetwork.com/static/main/Vector.png"
     }
   },
-  "image": "https://bigstorynetwork.com/static/main/Brandplate.webp",
+  "image": "https://www.bigstorynetwork.com/static/main/Brandplate.webp",
   "about": {
     "@type": "ItemList",
     "name": "Daily News Stories",
@@ -137,7 +137,7 @@
   <a href="{{second_latest.get_absolute_url}}" style="color: black; text-decoration: none;">
   <div class="d-flex flex-column gap-3">
     <div class="global-news-card flex-column">
-      <img src="{{ second_latest.thumbnail_image.url }}" alt="{{ second_latest.title }}">
+      <img src="{% if second_latest.thumbnail_image %}/media/{{ second_latest.thumbnail_image }}{% else %}/static/main/Brandplate.webp{% endif %}" alt="{{ second_latest.title }}">
       <a href="{{second_latest.category.get_absolute_url}}" style="color:black; text-decoration: none;">
       <div class="news-category">
         {{ second_latest.category.title }}

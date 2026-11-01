@@ -52,10 +52,10 @@ urlpatterns = [
     path("thank_you", views.thank_you, name='thank_you'),
 
     # Editorial Verticals
-    path("just_in", views.just_in, name='just_in'),
     path("just-in", views.just_in, name='just-in'),
-    path("the_challengers", views.the_challengers, name='the_challengers'),
+    path("just_in", RedirectView.as_view(url='/just-in', permanent=True), name='just_in'),
     path("the-challengers", views.the_challengers, name='the-challengers'),
+    path("the_challengers", RedirectView.as_view(url='/the-challengers', permanent=True), name='the_challengers'),
     path("unthink", views.unthink, name='unthink'),
     path("bigshot", views.bigshot, name='bigshot'),
     path("bharat_one", views.bharat_one, name='bharat_one'),
@@ -99,6 +99,8 @@ urlpatterns = [
 
     # New Canonical Article Detail route: /<category-slug>/<article-slug>
     path("<str:category_slug>/<str:article_slug>", views.article_detail, name='article_detail'),
+    # Narrowly scoped permanent 301 redirect for article trailing slashes (e.g. /<category>/<slug>/ -> /<category>/<slug>)
+    path("<str:category_slug>/<str:article_slug>/", views.article_detail_slash_redirect, name='article_detail_slash_redirect'),
 
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 

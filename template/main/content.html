@@ -6,7 +6,7 @@
 <meta name="description" content="{{data.meta_description}}">
 <meta name="keywords" content="{{data.meta_keywords}}">
 <meta name="author" content="{{data.author.name}}">
-<link rel="author" href="https://bigstorynetwork.com/author/{{data.author.slug}}">
+<link rel="author" href="https://www.bigstorynetwork.com/author/{{data.author.slug}}">
 <meta name="robots" content="index, follow">
 <!-- Article Category -->
 <meta property="article:section" content="{{data.category.title}}">
@@ -78,10 +78,10 @@
   "publisher": {
     "@type": "NewsMediaOrganization",
     "name": "BIGSTORY Network",
-    "url": "https://bigstorynetwork.com",
+    "url": "https://www.bigstorynetwork.com",
     "logo": {
       "@type": "ImageObject",
-      "url": "https://bigstorynetwork.com/static/main/Logo.png",
+      "url": "https://www.bigstorynetwork.com/static/main/Logo.png",
       "width": 600,
       "height": 60
     }
@@ -97,7 +97,7 @@
     {
       "@type": "Thing",
       "name": "{{tag.title|striptags|escapejs}}",
-      "url": "https://bigstorynetwork.com/tags/{{tag.slug}}"
+      "url": "https://www.bigstorynetwork.com/tags/{{tag.slug}}"
     }{% if not forloop.last %},{% endif %}
     {% endfor %}
   ]
