@@ -149,7 +149,9 @@ urlpatterns = [
     path("ajax/heatmap/<project_id>",       task_views.heatmap_data,        name='heatmap_data'),
     
     path("bsn_ai", bsn_ai_views.bsn_ai_hub, name='bsn_ai'),
+    path("bsn_ai/create_workflow", bsn_ai_views.create_workflow, name='bsn_ai_create_workflow'),
     path("bsn_ai/save_workflow", bsn_ai_views.save_workflow, name='bsn_ai_save_workflow'),
+    path("bsn_ai/workflow/<int:wf_id>/delete", bsn_ai_views.delete_workflow, name='bsn_ai_delete_workflow'),
     path("bsn_ai/run_now", bsn_ai_views.run_workflow_now, name='bsn_ai_run_now'),
     path("bsn_ai/idea/<int:idea_id>/action", bsn_ai_views.idea_action, name='bsn_ai_idea_action'),
 

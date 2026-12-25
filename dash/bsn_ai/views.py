@@ -29,22 +29,26 @@ DEFAULT_CANVAS_NODES = [
 def bsn_ai_hub(request):
     seed_default_competitor_sources()
 
-    workflow, _ = BSNAIWorkflow.objects.get_or_create(
-        name="Daily Competitor Intelligence",
-        defaults={
-            "description": "Monitors YouTube & website competitors and generates BIGSHOT & UNTHINK editorial ideas.",
-            "instructions_text": (
+    workflows = BSNAIWorkflow.objects.all().order_by("-updated_at")
+    wf_id = request.GET.get("wf")
+    workflow = workflows.filter(id=wf_id).first() if wf_id else workflows.first()
+
+    if not workflow:
+        workflow = BSNAIWorkflow.objects.create(
+            name="Daily Competitor Intelligence",
+            description="Monitors YouTube & website competitors and generates BIGSHOT & UNTHINK editorial ideas.",
+            instructions_text=(
                 "Monitor all active competitor sources. Extract core business/economic topics, "
                 "separate BIGSHOT article angles from UNTHINK deep-dive angles, score 0-25, "
                 "and never copy competitor framing."
             ),
-            "output_type": "ideas",
-            "schedule_time": "08:00",
-            "schedule_frequency": "daily",
-            "nodes_json": DEFAULT_CANVAS_NODES,
-            "is_active": True,
-        },
-    )
+            output_type="ideas",
+            schedule_time="08:00",
+            schedule_frequency="daily",
+            nodes_json=DEFAULT_CANVAS_NODES,
+            is_active=True,
+        )
+        workflows = BSNAIWorkflow.objects.all().order_by("-updated_at")
 
     bigshot_ideas = EditorialIdea.objects.filter(brand="BIGSHOT").order_by("-score", "-created_at")[:30]
     unthink_ideas = EditorialIdea.objects.filter(brand="UNTHINK").order_by("-score", "-created_at")[:30]
@@ -53,6 +57,7 @@ def bsn_ai_hub(request):
 
     context = {
         "workflow": workflow,
+        "workflows": workflows,
         "nodes_json": json.dumps(workflow.nodes_json or DEFAULT_CANVAS_NODES),
         "bigshot_ideas": bigshot_ideas,
         "unthink_ideas": unthink_ideas,
@@ -84,6 +89,34 @@ def save_workflow(request):
         return JsonResponse({"ok": True, "workflow_id": workflow.id})
     except Exception as exc:
         return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+
+
+@login_required
+@require_POST
+def create_workflow(request):
+    try:
+        data = json.loads(request.body.decode("utf-8")) if request.body else {}
+        name = (data.get("name") or "New AI Workflow").strip()[:255]
+        workflow = BSNAIWorkflow.objects.create(
+            name=name,
+            instructions_text=data.get("instructions_text", ""),
+            output_type=data.get("output_type", "ideas"),
+            schedule_time=data.get("schedule_time", "08:00"),
+            schedule_frequency=data.get("schedule_frequency", "daily"),
+            nodes_json=DEFAULT_CANVAS_NODES,
+            is_active=True,
+        )
+        return JsonResponse({"ok": True, "workflow_id": workflow.id})
+    except Exception as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+
+
+@login_required
+@require_POST
+def delete_workflow(request, wf_id):
+    workflow = get_object_or_404(BSNAIWorkflow, id=wf_id)
+    workflow.delete()
+    return JsonResponse({"ok": True})
 
 
 @login_required

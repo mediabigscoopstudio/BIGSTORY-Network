@@ -51,8 +51,15 @@
                 <h4 class="fs-18 fw-semibold m-0">BSN AI — Workflow &amp; Content Engine</h4>
                 <small class="text-muted">Powered by Gemini (Hydrogen / Medium Mode) · Articles always save as Disabled for manual admin publish</small>
             </div>
-            <div class="d-flex gap-2">
+            <div class="d-flex gap-2 flex-wrap align-items-center">
+                <select id="wf-selector" class="form-select form-select-sm" style="width:auto;">
+                    {% for wf in workflows %}
+                    <option value="{{ wf.id }}" {% if wf.id == workflow.id %}selected{% endif %}>{{ wf.name }}</option>
+                    {% endfor %}
+                </select>
+                <button id="btn-new-wf" class="btn btn-outline-secondary btn-sm">+ New</button>
                 <button id="btn-save-wf" class="btn btn-outline-primary btn-sm">Save Workflow</button>
+                <button id="btn-del-wf" class="btn btn-outline-danger btn-sm">Delete</button>
                 <button id="btn-run-wf" class="btn btn-primary btn-sm">Run Now</button>
             </div>
         </div>
@@ -76,6 +83,10 @@
                 </div>
 
                 <div class="row g-3">
+                    <div class="col-md-12">
+                        <label class="form-label fw-semibold">Workflow Name</label>
+                        <input type="text" id="wf-name" class="form-control form-control-sm" value="{{ workflow.name }}">
+                    </div>
                     <div class="col-md-6">
                         <label class="form-label fw-semibold">Plain-Text Instructions &amp; Logic (No Code)</label>
                         <textarea id="wf-instructions" class="form-control" rows="3" placeholder="Describe what Gemini should research, filter, and output...">{{ workflow.instructions_text }}</textarea>
@@ -251,9 +262,34 @@ function renderNodes() {
         el.dataset.type = node.type;
         el.style.left = node.x + "px";
         el.style.top = node.y + "px";
-        el.innerHTML = `<div class="fw-semibold small">${node.title}</div><div class="text-muted" style="font-size:12px;">${node.subtitle}</div>`;
+        el.innerHTML = `
+            <div class="d-flex justify-content-between align-items-start gap-1">
+                <div class="fw-semibold small node-title">${node.title}</div>
+                <div class="d-flex gap-1">
+                    <button type="button" class="btn btn-link btn-sm p-0 text-secondary node-edit" title="Edit node" style="font-size:12px;line-height:1;">✎</button>
+                    <button type="button" class="btn btn-link btn-sm p-0 text-danger node-del" title="Delete node" style="font-size:14px;line-height:1;">×</button>
+                </div>
+            </div>
+            <div class="text-muted node-sub" style="font-size:12px;">${node.subtitle}</div>
+        `;
+
+        el.querySelector(".node-edit").addEventListener("click", (e) => {
+            e.stopPropagation();
+            const newTitle = prompt("Node Title:", node.title);
+            if (newTitle !== null && newTitle.trim()) node.title = newTitle.trim();
+            const newSub = prompt("Node Subtitle / Logic:", node.subtitle);
+            if (newSub !== null) node.subtitle = newSub.trim();
+            renderNodes();
+        });
+
+        el.querySelector(".node-del").addEventListener("click", (e) => {
+            e.stopPropagation();
+            nodes.splice(idx, 1);
+            renderNodes();
+        });
 
         el.addEventListener("mousedown", (e) => {
+            if (e.target.closest("button")) return;
             const startX = e.clientX - node.x;
             const startY = e.clientY - node.y;
             function onMove(ev) {
@@ -289,12 +325,41 @@ document.querySelectorAll(".add-node-btn").forEach(btn => {
     });
 });
 
+document.getElementById("wf-selector").addEventListener("change", (e) => {
+    window.location.href = `/bsn_ai?wf=${e.target.value}`;
+});
+
+document.getElementById("btn-new-wf").addEventListener("click", async () => {
+    const name = prompt("New Workflow Name:", "New AI Workflow");
+    if (!name || !name.trim()) return;
+    const res = await fetch("/bsn_ai/create_workflow", {
+        method: "POST",
+        headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken},
+        body: JSON.stringify({name: name.trim()})
+    });
+    const data = await res.json();
+    if (data.ok) window.location.href = `/bsn_ai?wf=${data.workflow_id}`;
+    else showAlert("Error: " + data.error, "danger");
+});
+
+document.getElementById("btn-del-wf").addEventListener("click", async () => {
+    if (!confirm("Delete this workflow?")) return;
+    const res = await fetch(`/bsn_ai/workflow/${workflowId}/delete`, {
+        method: "POST",
+        headers: {"X-CSRFToken": csrfToken}
+    });
+    const data = await res.json();
+    if (data.ok) window.location.href = "/bsn_ai";
+    else showAlert("Error: " + data.error, "danger");
+});
+
 document.getElementById("btn-save-wf").addEventListener("click", async () => {
     const res = await fetch("/bsn_ai/save_workflow", {
         method: "POST",
         headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken},
         body: JSON.stringify({
             workflow_id: workflowId,
+            name: document.getElementById("wf-name").value,
             instructions_text: document.getElementById("wf-instructions").value,
             output_type: document.getElementById("wf-output-type").value,
             schedule_frequency: document.getElementById("wf-frequency").value,
