@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.urls import path
 from dash import views
 from dash.tasks import task_views
+from dash.bsn_ai import views as bsn_ai_views
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib.auth import views as auth_views
@@ -147,6 +148,11 @@ urlpatterns = [
     # ─────────────────────────────────────────
     path("ajax/heatmap/<project_id>",       task_views.heatmap_data,        name='heatmap_data'),
     
+    path("bsn_ai", bsn_ai_views.bsn_ai_hub, name='bsn_ai'),
+    path("bsn_ai/save_workflow", bsn_ai_views.save_workflow, name='bsn_ai_save_workflow'),
+    path("bsn_ai/run_now", bsn_ai_views.run_workflow_now, name='bsn_ai_run_now'),
+    path("bsn_ai/idea/<int:idea_id>/action", bsn_ai_views.idea_action, name='bsn_ai_idea_action'),
+
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 
 if settings.DEBUG:

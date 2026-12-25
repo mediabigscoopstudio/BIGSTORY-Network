@@ -1,0 +1,344 @@
+{% extends "dash/base.html" %}
+{% block 'title' %}BSN AI — Workflow & Content Engine | BIGSTORY Network{% endblock 'title' %}
+
+{% block 'css' %}
+<style>
+.bsn-canvas {
+    position: relative;
+    min-height: 290px;
+    background-color: #f8fafc;
+    background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+    background-size: 20px 20px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    overflow: hidden;
+}
+.bsn-svg-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+.bsn-node {
+    position: absolute;
+    width: 210px;
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 12px 14px;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+    cursor: grab;
+    user-select: none;
+    z-index: 2;
+}
+.bsn-node:active {
+    cursor: grabbing;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+}
+.bsn-node[data-type="trigger"]  { border-top: 4px solid #ef4444; }
+.bsn-node[data-type="research"] { border-top: 4px solid #3b82f6; }
+.bsn-node[data-type="gemini"]   { border-top: 4px solid #8b5cf6; }
+.bsn-node[data-type="output"]   { border-top: 4px solid #10b981; }
+</style>
+{% endblock 'css' %}
+
+{% block 'body' %}
+<div class="content">
+    <div class="container-fluid">
+        <div class="py-3 d-flex align-items-sm-center flex-sm-row flex-column gap-2">
+            <div class="flex-grow-1">
+                <h4 class="fs-18 fw-semibold m-0">BSN AI — Workflow &amp; Content Engine</h4>
+                <small class="text-muted">Powered by Gemini (Hydrogen / Medium Mode) · Articles always save as Disabled for manual admin publish</small>
+            </div>
+            <div class="d-flex gap-2">
+                <button id="btn-save-wf" class="btn btn-outline-primary btn-sm">Save Workflow</button>
+                <button id="btn-run-wf" class="btn btn-primary btn-sm">Run Now</button>
+            </div>
+        </div>
+
+        <div id="bsn-alert" class="alert d-none" role="alert"></div>
+
+        <!-- n8n-style Drag & Drop Workflow Builder -->
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span class="fw-semibold">Visual Workflow Canvas (Drag &amp; Drop Nodes)</span>
+                <div class="d-flex gap-1 flex-wrap">
+                    <button type="button" class="btn btn-sm btn-light border add-node-btn" data-type="trigger" data-title="Timer Trigger" data-sub="Scheduled">+ Timer</button>
+                    <button type="button" class="btn btn-sm btn-light border add-node-btn" data-type="research" data-title="Competitor Research" data-sub="YouTube / Web">+ Research</button>
+                    <button type="button" class="btn btn-sm btn-light border add-node-btn" data-type="gemini" data-title="Gemini AI" data-sub="Hydrogen Medium">+ Gemini AI</button>
+                    <button type="button" class="btn btn-sm btn-light border add-node-btn" data-type="output" data-title="Save to CRM" data-sub="Disabled Draft / Idea">+ Output</button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div id="bsn-canvas" class="bsn-canvas mb-3">
+                    <svg id="bsn-svg" class="bsn-svg-layer"></svg>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Plain-Text Instructions &amp; Logic (No Code)</label>
+                        <textarea id="wf-instructions" class="form-control" rows="3" placeholder="Describe what Gemini should research, filter, and output...">{{ workflow.instructions_text }}</textarea>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold">Output Type</label>
+                        <select id="wf-output-type" class="form-select">
+                            <option value="ideas" {% if workflow.output_type == 'ideas' %}selected{% endif %}>BIGSHOT &amp; UNTHINK Ideas</option>
+                            <option value="article_draft" {% if workflow.output_type == 'article_draft' %}selected{% endif %}>Disabled Article Draft</option>
+                            <option value="video_script" {% if workflow.output_type == 'video_script' %}selected{% endif %}>Video Script</option>
+                            <option value="research_digest" {% if workflow.output_type == 'research_digest' %}selected{% endif %}>Competitor Research Digest</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold">Timer / Schedule</label>
+                        <div class="input-group">
+                            <select id="wf-frequency" class="form-select">
+                                <option value="daily" {% if workflow.schedule_frequency == 'daily' %}selected{% endif %}>Daily</option>
+                                <option value="twice_daily" {% if workflow.schedule_frequency == 'twice_daily' %}selected{% endif %}>Twice Daily</option>
+                                <option value="manual" {% if workflow.schedule_frequency == 'manual' %}selected{% endif %}>Manual Only</option>
+                            </select>
+                            <input type="time" id="wf-time" class="form-control" value="{{ workflow.schedule_time|default:'08:00' }}">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- BIGSHOT & UNTHINK Idea Queues -->
+        <div class="row g-4 mb-4">
+            <div class="col-lg-6">
+                <div class="card h-100">
+                    <div class="card-header fw-semibold text-danger">BIGSHOT Ideas Queue</div>
+                    <div class="card-body">
+                        {% for idea in bigshot_ideas %}
+                        <div class="border rounded p-3 mb-2">
+                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                <h6 class="mb-1 fw-semibold">{{ idea.working_title }}</h6>
+                                <span class="badge bg-dark">{{ idea.score }}/25</span>
+                            </div>
+                            <p class="small text-muted mb-2">{{ idea.original_angle|default:idea.central_question }}</p>
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                <span class="badge bg-secondary-subtle text-dark">{{ idea.get_editorial_status_display }}</span>
+                                <div class="btn-group btn-group-sm">
+                                    <button class="btn btn-outline-success idea-act" data-id="{{ idea.id }}" data-action="approve">Approve</button>
+                                    <button class="btn btn-outline-primary idea-act" data-id="{{ idea.id }}" data-action="create_draft">Draft (Disabled)</button>
+                                    <button class="btn btn-outline-dark idea-act" data-id="{{ idea.id }}" data-action="complete_task">Complete</button>
+                                    <button class="btn btn-outline-danger idea-act" data-id="{{ idea.id }}" data-action="reject">Reject</button>
+                                </div>
+                            </div>
+                        </div>
+                        {% empty %}
+                        <p class="text-muted small mb-0">No BIGSHOT ideas yet. Click <strong>Run Now</strong> to generate from competitor sources.</p>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="card h-100">
+                    <div class="card-header fw-semibold text-primary">UNTHINK Ideas Queue</div>
+                    <div class="card-body">
+                        {% for idea in unthink_ideas %}
+                        <div class="border rounded p-3 mb-2">
+                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                <h6 class="mb-1 fw-semibold">{{ idea.working_title }}</h6>
+                                <span class="badge bg-dark">{{ idea.score }}/25</span>
+                            </div>
+                            <p class="small text-muted mb-2">{{ idea.original_angle|default:idea.central_question }}</p>
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                <span class="badge bg-secondary-subtle text-dark">{{ idea.get_editorial_status_display }}</span>
+                                <div class="btn-group btn-group-sm">
+                                    <button class="btn btn-outline-success idea-act" data-id="{{ idea.id }}" data-action="approve">Approve</button>
+                                    <button class="btn btn-outline-primary idea-act" data-id="{{ idea.id }}" data-action="create_draft">Draft (Disabled)</button>
+                                    <button class="btn btn-outline-dark idea-act" data-id="{{ idea.id }}" data-action="complete_task">Complete</button>
+                                    <button class="btn btn-outline-danger idea-act" data-id="{{ idea.id }}" data-action="reject">Reject</button>
+                                </div>
+                            </div>
+                        </div>
+                        {% empty %}
+                        <p class="text-muted small mb-0">No UNTHINK ideas yet. Click <strong>Run Now</strong> to generate from competitor sources.</p>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Source Monitoring & Run History -->
+        <div class="row g-4">
+            <div class="col-lg-7">
+                <div class="card">
+                    <div class="card-header fw-semibold">Competitor Sources Health</div>
+                    <div class="table-responsive">
+                        <table class="table table-sm mb-0">
+                            <thead><tr><th>Source</th><th>Type</th><th>Brand</th><th>Status</th></tr></thead>
+                            <tbody>
+                                {% for s in sources %}
+                                <tr>
+                                    <td><a href="{{ s.url }}" target="_blank">{{ s.name }}</a></td>
+                                    <td>{{ s.source_type }}</td>
+                                    <td>{{ s.brand_focus }}</td>
+                                    <td><span class="badge {% if s.last_status == 'ok' %}bg-success{% elif s.last_status == 'error' %}bg-danger{% else %}bg-secondary{% endif %}">{{ s.last_status }}</span></td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-5">
+                <div class="card">
+                    <div class="card-header fw-semibold">Recent AI Runs</div>
+                    <div class="table-responsive">
+                        <table class="table table-sm mb-0">
+                            <thead><tr><th>Run</th><th>Status</th><th>Items</th><th>Ideas</th></tr></thead>
+                            <tbody>
+                                {% for r in run_logs %}
+                                <tr>
+                                    <td>#{{ r.id }}</td>
+                                    <td>{{ r.status }}</td>
+                                    <td>{{ r.items_discovered }}</td>
+                                    <td>{{ r.ideas_created }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="4" class="text-muted small">No runs recorded yet.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock 'body' %}
+
+{% block 'script' %}
+<script>
+const csrfToken = "{{ csrf_token }}";
+const workflowId = {{ workflow.id }};
+let nodes = {{ nodes_json|safe }};
+
+const canvas = document.getElementById("bsn-canvas");
+const svg = document.getElementById("bsn-svg");
+
+function showAlert(msg, type="info") {
+    const el = document.getElementById("bsn-alert");
+    el.className = `alert alert-${type}`;
+    el.textContent = msg;
+}
+
+function drawConnectors() {
+    svg.innerHTML = "";
+    for (let i = 0; i < nodes.length - 1; i++) {
+        const a = nodes[i], b = nodes[i + 1];
+        const x1 = a.x + 210, y1 = a.y + 38;
+        const x2 = b.x, y2 = b.y + 38;
+        const cx = (x1 + x2) / 2;
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", `M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}`);
+        path.setAttribute("stroke", "#94a3b8");
+        path.setAttribute("stroke-width", "2");
+        path.setAttribute("fill", "none");
+        svg.appendChild(path);
+    }
+}
+
+function renderNodes() {
+    canvas.querySelectorAll(".bsn-node").forEach(n => n.remove());
+    nodes.forEach((node, idx) => {
+        const el = document.createElement("div");
+        el.className = "bsn-node";
+        el.dataset.type = node.type;
+        el.style.left = node.x + "px";
+        el.style.top = node.y + "px";
+        el.innerHTML = `<div class="fw-semibold small">${node.title}</div><div class="text-muted" style="font-size:12px;">${node.subtitle}</div>`;
+
+        el.addEventListener("mousedown", (e) => {
+            const startX = e.clientX - node.x;
+            const startY = e.clientY - node.y;
+            function onMove(ev) {
+                node.x = Math.max(10, ev.clientX - startX);
+                node.y = Math.max(10, ev.clientY - startY);
+                el.style.left = node.x + "px";
+                el.style.top = node.y + "px";
+                drawConnectors();
+            }
+            function onUp() {
+                document.removeEventListener("mousemove", onMove);
+                document.removeEventListener("mouseup", onUp);
+            }
+            document.addEventListener("mousemove", onMove);
+            document.addEventListener("mouseup", onUp);
+        });
+        canvas.appendChild(el);
+    });
+    drawConnectors();
+}
+
+document.querySelectorAll(".add-node-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+        nodes.push({
+            id: "node-" + (nodes.length + 1),
+            type: btn.dataset.type,
+            title: btn.dataset.title,
+            subtitle: btn.dataset.sub,
+            x: 40 + (nodes.length * 40) % 600,
+            y: 130
+        });
+        renderNodes();
+    });
+});
+
+document.getElementById("btn-save-wf").addEventListener("click", async () => {
+    const res = await fetch("/bsn_ai/save_workflow", {
+        method: "POST",
+        headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken},
+        body: JSON.stringify({
+            workflow_id: workflowId,
+            instructions_text: document.getElementById("wf-instructions").value,
+            output_type: document.getElementById("wf-output-type").value,
+            schedule_frequency: document.getElementById("wf-frequency").value,
+            schedule_time: document.getElementById("wf-time").value,
+            nodes_json: nodes
+        })
+    });
+    const data = await res.json();
+    showAlert(data.ok ? "Workflow saved." : "Error: " + data.error, data.ok ? "success" : "danger");
+});
+
+document.getElementById("btn-run-wf").addEventListener("click", async () => {
+    showAlert("Running Competitor Research + Gemini AI...", "info");
+    const res = await fetch("/bsn_ai/run_now", {
+        method: "POST",
+        headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken},
+        body: JSON.stringify({
+            workflow_id: workflowId,
+            instructions_text: document.getElementById("wf-instructions").value,
+            output_type: document.getElementById("wf-output-type").value
+        })
+    });
+    const data = await res.json();
+    if (data.ok) {
+        showAlert(`Done! Checked ${data.sources_checked} sources, discovered ${data.items_discovered} items, created ${data.ideas_created} ideas.`, "success");
+        setTimeout(() => location.reload(), 1200);
+    } else {
+        showAlert("Run failed: " + (data.error || "Unknown error"), "danger");
+    }
+});
+
+document.querySelectorAll(".idea-act").forEach(btn => {
+    btn.addEventListener("click", async () => {
+        const res = await fetch(`/bsn_ai/idea/${btn.dataset.id}/action`, {
+            method: "POST",
+            headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken},
+            body: JSON.stringify({action: btn.dataset.action})
+        });
+        const data = await res.json();
+        if (data.ok) location.reload();
+        else showAlert("Action failed: " + data.error, "danger");
+    });
+});
+
+renderNodes();
+</script>
+{% endblock 'script' %}

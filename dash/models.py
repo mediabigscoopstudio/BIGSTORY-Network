@@ -427,3 +427,13 @@ class WriterApplication(models.Model):
 
     def __str__(self):
         return f"{self.full_name} ({self.email})"
+
+
+from dash.bsn_ai.models import (  # noqa: E402, F401
+    CompetitorSource,
+    ResearchItem,
+    EditorialIdea,
+    ContentScript,
+    BSNAIWorkflow,
+    BSNAIRunLog,
+)
