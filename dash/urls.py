@@ -147,13 +147,6 @@ urlpatterns = [
     # ─────────────────────────────────────────
     path("ajax/heatmap/<project_id>",       task_views.heatmap_data,        name='heatmap_data'),
     
-    # ─────────────────────────────────────────
-    #  ANALYTICS
-    # ─────────────────────────────────────────
-
-    path("analytics", views.analytics_dashboard, name='analytics'),
-
-
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 
 if settings.DEBUG:
