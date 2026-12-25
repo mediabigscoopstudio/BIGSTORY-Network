@@ -250,10 +250,13 @@ def run_gemini_intelligence(workflow: BSNAIWorkflow = None, instructions_text: s
         ]
 
         extra_instructions = instructions_text or (workflow.instructions_text if workflow else "")
+        nodes_context = json.dumps(workflow.nodes_json, ensure_ascii=False) if workflow and workflow.nodes_json else "[]"
         prompt = (
             "You are the BIGSTORY Network Editorial Intelligence Engine.\n"
-            "Analyze the following competitor items and generate original editorial ideas for BIGSHOT (business/startups/economics) "
+            "Analyze the following competitor items AND any specific URLs/instructions in the workflow nodes, "
+            "and generate original editorial ideas for BIGSHOT (business/startups/economics) "
             "and UNTHINK (deep-dive explainers/mechanisms/psychology). Never copy competitor titles or framing.\n"
+            f"Workflow nodes: {nodes_context}\n"
             f"Additional user workflow instructions: {extra_instructions or 'None'}\n\n"
             f"Input items JSON:\n{json.dumps(items_payload, ensure_ascii=False)}\n\n"
             "Return ONLY valid JSON with key 'ideas': a list of objects with keys: "
@@ -290,7 +293,7 @@ def run_gemini_intelligence(workflow: BSNAIWorkflow = None, instructions_text: s
             if idea_data.get("research_item_id"):
                 res_item = ResearchItem.objects.filter(id=idea_data["research_item_id"]).first()
 
-            EditorialIdea.objects.create(
+            idea = EditorialIdea.objects.create(
                 brand=brand,
                 research_item=res_item,
                 working_title=title,
@@ -304,6 +307,8 @@ def run_gemini_intelligence(workflow: BSNAIWorkflow = None, instructions_text: s
                 confidence=idea_data.get("confidence", "medium"),
                 editorial_status="pending_review",
             )
+            if output_type == "article_draft":
+                create_disabled_article_from_idea(idea)
             ideas_created += 1
 
         usage = getattr(response, "usage_metadata", None)
